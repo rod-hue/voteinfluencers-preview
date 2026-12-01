@@ -94,7 +94,7 @@ function heroScene() {
 in vec2 p; void main(){gl_Position=vec4(p,0.,1.);}`;
   const FS = `#version 300 es
 precision highp float;
-uniform sampler2D tP,tV,tT; uniform vec2 uRes,uPtr; uniform vec4 uRect; uniform float uTime,uIntro,uPace,uDpr,uReveal;
+uniform sampler2D tP,tV,tT; uniform vec2 uRes,uPtr; uniform vec4 uRect; uniform float uTime,uIntro,uPace,uDpr,uReveal,uFace;
 out vec4 o;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -102,7 +102,7 @@ float fbm(vec2 p){return .55*n2(p)+.3*n2(p*2.1+7.)+.15*n2(p*4.3+3.);}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
   vec2 su=px/uRes; float t=uTime*.001;
-  vec3 paper=vec3(.961,.965,.976), ink=vec3(.039,.043,.07), red=vec3(.886,.145,.227), hair=vec3(.86,.88,.91);
+  vec3 paper=vec3(.051,.102,.29), ink=vec3(.027,.05,.17), red=vec3(.886,.145,.227), hair=vec3(.12,.2,.46), cream=vec3(.97,.96,.93);
   // contour field
   vec2 q=px/uRes.y*3.8; q+=.37*vec2(sin(q.y*1.1+t*1.66*.6),cos(q.x*.9-t*1.66*.5));
   float f=sin(q.x*1.3+t*.4)+sin(q.y*1.7-t*.3)+sin((q.x+q.y)*.9+t*.25)+sin(length(q-vec2(2.,1.))*1.6-t*.35);
@@ -117,8 +117,8 @@ void main(){
   // VOTE stencil plate behind the subject
   vec4 vt=texture(tV,su);
   float par=mod(floor(v),2.);
-  col=mix(col,mix(vec3(.80,.81,.84),vec3(.70,.71,.75),par),mask*.55);
-  col=mix(col,ink,vt.g*.13);
+  col=mix(col,mix(vec3(.10,.17,.44),vec3(.07,.13,.35),par),mask*.7);
+  col=mix(col,vec3(.55,.62,1.),vt.g*.28);
   col=mix(col,red,vt.r*mask);
   // subject
   vec2 pu=(px-uRect.xy)/uRect.zw;
@@ -131,9 +131,9 @@ void main(){
       vec2 cell=R*px/(6.5*uDpr); vec2 cc=fract(cell)-.5;
       float rad=sqrt(clamp(1.-lum,0.,1.))*.62; float aa=.9/(6.5*uDpr)*uDpr*.35;
       float dotm=1.-smoothstep(rad-.07,rad+.07,length(cc));
-      vec3 poster=mix(paper,red,dotm);
+      vec3 poster=mix(cream,red,dotm);
       poster=mix(poster,ink,smoothstep(.12,.02,lum)*dotm);
-      float face=smoothstep(.15,.24,pu.y);
+      float face=smoothstep(uFace,uFace+.07,pu.y);
       float y01=px.y/uRes.y;
       float nb=fbm(px/(90.*uDpr));
       float th=mix(y01,nb,.45);
@@ -163,7 +163,7 @@ void main(){
   gl.uniform1i(U('tP'), 0); gl.uniform1i(U('tV'), 1); gl.uniform1i(U('tT'), 2);
   const vc = d.createElement('canvas'), vx = vc.getContext('2d');
   const tc = d.createElement('canvas'), tx = tc.getContext('2d');
-  let W = 0, H = 0, dpr = 1, rect = [0, 0, 1, 1], img = null, tV = null, tT = null;
+  let W = 0, H = 0, dpr = 1, rect = [0, 0, 1, 1], img = null, tV = null, tT = null, cur = 0, swapAt = 0, swapping = 0;
   const xlMQ = matchMedia('(min-width: 1280px)');
   const drawVote = () => {
     vc.width = Math.round(W / 2); vc.height = Math.round(H / 2);
@@ -208,7 +208,21 @@ void main(){
     if (moved) stamp(lx, ly, px, py, Math.min(W, H) * (.07 + .06 * pace));
     lx = lerp(lx, px, .35); ly = lerp(ly, py, .35);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
-    const intro = introStart ? clamp((now - introStart) / 4000, 0, 1) : 0;
+    let intro = introStart ? clamp((now - introStart) / 4000, 0, 1) : 0;
+    // cycle subjects: hold, cover with the print, swap, burn it off again
+    if (intro >= 1 && subjects.length > 1 && !reduce) {
+      if (!swapAt) swapAt = now + 5200;
+      const k = now - swapAt;
+      if (k > 0) {
+        if (k < 900) intro = 1 - k / 900;
+        else {
+          const nx = (cur + 1) % subjects.length;
+          if (swapping !== 2) { if (subjects[nx].img) { useSubject(nx); swapping = 2; } else { swapAt = now - 900; intro = 0; } }
+          if (swapping === 2) intro = clamp((k - 900) / 2200, 0, 1);
+          if (k > 3100) { swapAt = now + 5400; swapping = 0; }
+        }
+      }
+    }
     const riseK = introStart ? clamp((now - introStart) / 2000, 0, 1) : 0;
     const rise = 200 * (1 - (1 - (1 - riseK) * (1 - riseK)));
     const par = coarse ? 0 : (px / W - .5) * W * .02;
@@ -217,16 +231,27 @@ void main(){
     gl.uniform2f(U('uPtr'), px * dpr, py * dpr);
     gl.uniform1f(U('uTime'), t); gl.uniform1f(U('uIntro'), reduce ? 1 : intro); gl.uniform1f(U('uDpr'), dpr);
     gl.uniform1f(U('uPace'), W < 768 ? 0 : coarse || W < 1024 ? .85 : clamp(.25 + pace * 1.6, 0, 1));
-    gl.uniform1f(U('uReveal'), intro >= 1 ? 1 : 0);
+    gl.uniform1f(U('uReveal'), introStart && now - introStart > 4000 ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(resize)); ro.observe(cv);
   resize();
-  const im = new Image(); im.decoding = 'async'; im.src = cv.dataset.src;
-  Promise.all([im.decode(), d.fonts.load('900 100px "Big Shoulders Stencil Display"').catch(() => {})]).then(() => {
-    img = im; mkTex(0, im); tV = mkTex(1, null); tT = mkTex(2, tc); fit(); drawVote(); frame(performance.now()); markReady();
+  const subjects = JSON.parse(cv.dataset.subjects || '[]');
+  const ld = s => { const i = new Image(); i.decoding = 'async'; i.src = s.src; return i.decode().then(() => (s.img = i)); };
+  const tP = gl.createTexture();
+  const onstage = k => { const st = $('[data-onstage]'); if (!st) return; const S = subjects[k];
+    $('dt', st).textContent = S.name; $('.ev', st).textContent = S.event; $('.wh', st).textContent = S.where;
+    st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash');
+    $$('.dots i', st).forEach((x, j) => x.classList.toggle('on', j === k)); };
+  const useSubject = k => { cur = k; img = subjects[k].img;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tP);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); fit(); gl.uniform1f(U('uFace'), subjects[k].face); onstage(k); };
+  Promise.all([ld(subjects[0]), d.fonts.load('900 100px "Big Shoulders Stencil Display"').catch(() => {})]).then(() => {
+    useSubject(0); tV = mkTex(1, null); tT = mkTex(2, tc); drawVote(); frame(performance.now()); markReady();
     tick(frame, coarse ? 16 : 0);
-  }).catch(() => { d.documentElement.classList.add('no-gl'); markReady(); });
+    subjects.slice(1).forEach(s => ld(s).catch(() => {}));
+  }).catch(err => { console.warn('hero', err); d.documentElement.classList.add('no-gl'); markReady(); });
 }
 if (hero) heroScene(); else markReady();
 
@@ -294,8 +319,8 @@ function mapScene() {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const rnd = seamRand[(r * cols + c) % seamRand.length], v = (1 - r / rows) * .72 + rnd * .28 + ((r + c) % 2) * .04;
       const gap = v - p * 1.08;
-      if (gap > .06) { sx.fillStyle = '#f5f6f9'; sx.fillRect(c * cs, r * cs, cs + .5, cs + .5); }
-      else if (gap > 0) { sx.strokeStyle = 'rgba(245,246,249,.6)'; sx.lineWidth = 1; sx.strokeRect(c * cs + 3, r * cs + 3, cs - 6, cs - 6); if (rnd > .86) { sx.strokeStyle = '#e2253a'; sx.lineWidth = 2; sx.beginPath(); sx.moveTo(c * cs + cs * .25, r * cs + cs * .55); sx.lineTo(c * cs + cs * .45, r * cs + cs * .72); sx.lineTo(c * cs + cs * .78, r * cs + cs * .3); sx.stroke(); } }
+      if (gap > .06) { sx.fillStyle = '#0d1a4a'; sx.fillRect(c * cs, r * cs, cs + .5, cs + .5); }
+      else if (gap > 0) { sx.strokeStyle = 'rgba(150,172,255,.5)'; sx.lineWidth = 1; sx.strokeRect(c * cs + 3, r * cs + 3, cs - 6, cs - 6); if (rnd > .86) { sx.strokeStyle = '#e2253a'; sx.lineWidth = 2; sx.beginPath(); sx.moveTo(c * cs + cs * .25, r * cs + cs * .55); sx.lineTo(c * cs + cs * .45, r * cs + cs * .72); sx.lineTo(c * cs + cs * .78, r * cs + cs * .3); sx.stroke(); } }
     }
     // map
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
@@ -363,7 +388,7 @@ mapScene();
 
 /* ---------- contour fields (marching squares) ---------- */
 $$('canvas.contour').forEach(cv => {
-  const cx = cv.getContext('2d'), color = cv.dataset.color || 'rgba(10,11,18,.08)', cell = 22;
+  const cx = cv.getContext('2d'), color = cv.dataset.color || 'rgba(150,172,255,.11)', cell = 22;
   let W, H, dpr, vis = false;
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; };
   size(); new ResizeObserver(size).observe(cv);
@@ -432,4 +457,18 @@ form?.addEventListener('submit', e => { e.preventDefault(); const f = new FormDa
   location.href = `mailto:Chris@VoteInfluencers.com?subject=${encodeURIComponent('Vote Influencers inquiry: ' + (f.get('org') || f.get('name')))}&body=${encodeURIComponent(body)}`;
   $('.note', form).textContent = 'Your email app is opening with the message ready to send.'; });
 const pt = new URLSearchParams(location.search).get('type'); if (pt) { const c = $(`.chips input[value="${pt}"]`); if (c) c.checked = true; }
+})();
+
+/* ---------- v3: talent hover preview ---------- */
+(() => {
+  const list = document.querySelector('.tlist'), peek = document.querySelector('.peek');
+  if (!list || !peek || matchMedia('(hover: none)').matches) return;
+  let x = 0, y = 0, px = 0, py = 0, on = false;
+  list.querySelectorAll('.tr').forEach(r => {
+    r.addEventListener('mouseenter', () => { if (!r.dataset.img) return; peek.src = r.dataset.img; peek.classList.add('on'); on = true; });
+    r.addEventListener('mouseleave', () => { peek.classList.remove('on'); on = false; });
+  });
+  addEventListener('pointermove', e => { x = e.clientX; y = e.clientY; }, { passive: true });
+  const loop = () => { px += (x - px) * .14; py += (y - py) * .14; if (on || peek.classList.contains('on')) peek.style.left = px + 'px', peek.style.top = py + 'px'; requestAnimationFrame(loop); };
+  loop();
 })();
