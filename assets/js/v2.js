@@ -89,7 +89,7 @@ const markReady = () => { sceneReady = true; veilTarget = 1; if (!veil) introSta
 function heroScene() {
   const cv = $('canvas.scene', hero); if (!cv) return markReady();
   const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: false, alpha: false });
-  if (!gl) { d.documentElement.classList.add('no-gl'); return markReady(); }
+  if (!gl) { heroScene.tries = (heroScene.tries || 0) + 1; if (heroScene.tries < 4) { setTimeout(heroScene, 400); return; } d.documentElement.classList.add('no-gl'); return markReady(); }
   const VS = `#version 300 es
 in vec2 p; void main(){gl_Position=vec4(p,0.,1.);}`;
   const FS = `#version 300 es
@@ -208,18 +208,18 @@ void main(){
     if (moved) stamp(lx, ly, px, py, Math.min(W, H) * (.07 + .06 * pace));
     lx = lerp(lx, px, .35); ly = lerp(ly, py, .35);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
-    let intro = introStart ? clamp((now - introStart) / 4000, 0, 1) : 0;
+    let intro = introStart ? clamp((now - introStart) / 1900, 0, 1) : 0;
     // cycle subjects: hold, cover with the print, swap, burn it off again
     if (intro >= 1 && subjects.length > 1 && !reduce) {
-      if (!swapAt) swapAt = now + 5200;
+      if (!swapAt) swapAt = now + 5600;
       const k = now - swapAt;
       if (k > 0) {
-        if (k < 900) intro = 1 - k / 900;
+        if (k < 550) intro = 1 - k / 550;
         else {
           const nx = (cur + 1) % subjects.length;
-          if (swapping !== 2) { if (subjects[nx].img) { useSubject(nx); swapping = 2; } else { swapAt = now - 900; intro = 0; } }
-          if (swapping === 2) intro = clamp((k - 900) / 2200, 0, 1);
-          if (k > 3100) { swapAt = now + 5400; swapping = 0; }
+          if (swapping !== 2) { if (subjects[nx].img) { useSubject(nx); swapping = 2; } else { swapAt = now - 550; intro = 0; } }
+          if (swapping === 2) intro = clamp((k - 550) / 1250, 0, 1);
+          if (k > 1800) { swapAt = now + 6200; swapping = 0; }
         }
       }
     }
@@ -231,7 +231,7 @@ void main(){
     gl.uniform2f(U('uPtr'), px * dpr, py * dpr);
     gl.uniform1f(U('uTime'), t); gl.uniform1f(U('uIntro'), reduce ? 1 : intro); gl.uniform1f(U('uDpr'), dpr);
     gl.uniform1f(U('uPace'), W < 768 ? 0 : coarse || W < 1024 ? .85 : clamp(.25 + pace * 1.6, 0, 1));
-    gl.uniform1f(U('uReveal'), introStart && now - introStart > 4000 ? 1 : 0);
+    gl.uniform1f(U('uReveal'), introStart && now - introStart > 1900 ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(resize)); ro.observe(cv);
@@ -261,7 +261,7 @@ function mapScene() {
   const M = window.VI_MAP, cv = $('canvas.map', sec), cx = cv.getContext('2d');
   const seam = $('canvas.seam', sec), sx = seam.getContext('2d');
   const plate = $$('.plate li', sec);
-  const order = ['dc', 'atl', 'fl1', 'fl6', 'bcu'];
+  const order = ['dc', 'fl1', 'fl6', 'bcu'];
   const stops = order.map(id => M.stops.find(s => s.id === id));
   const ctrl = [...stops, stops[0]].map(s => s.at);
   // catmull-rom route, closed
@@ -303,7 +303,7 @@ function mapScene() {
   let lapStart = 0, lapDone = false, mx = -1e4, my = -1e4;
   sec.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
   sec.addEventListener('pointerleave', () => { mx = my = -1e4; });
-  const lapIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !lapStart) { lapStart = performance.now() + 500; } }), { threshold: .55 });
+  const lapIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !lapStart) { lapStart = performance.now() + 80; } }), { threshold: .2 });
   lapIO.observe(sec);
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const posAt = f => { const L = f * total; let i = 1; while (i < cum.length && cum[i] < L) i++; i = Math.min(i, cum.length - 1); const k = (L - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]); return [lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)]; };
@@ -336,7 +336,7 @@ function mapScene() {
     cx.save(); cx.setLineDash([3, 5]); cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1.2; cx.beginPath(); pts.forEach((q, i) => { const [a, b] = toS(q); i ? cx.lineTo(a, b) : cx.moveTo(a, b); }); cx.stroke(); cx.restore();
     // lap
     let f = 0;
-    if (lapStart && now > lapStart) { const k = clamp((now - lapStart) / 6000, 0, 1); f = reduce ? 1 : ease(k); if (k >= 1 && !lapDone) lapDone = true; }
+    if (lapStart && now > lapStart) { const k = clamp((now - lapStart) / 3200, 0, 1); f = reduce ? 1 : ease(k); if (k >= 1 && !lapDone) lapDone = true; }
     if (f > 0) {
       // lit dots along the trace
       const r = Math.max(.9, M.step * S * .24);
@@ -469,6 +469,6 @@ const pt = new URLSearchParams(location.search).get('type'); if (pt) { const c =
     r.addEventListener('mouseleave', () => { peek.classList.remove('on'); on = false; });
   });
   addEventListener('pointermove', e => { x = e.clientX; y = e.clientY; }, { passive: true });
-  const loop = () => { px += (x - px) * .14; py += (y - py) * .14; if (on || peek.classList.contains('on')) peek.style.left = px + 'px', peek.style.top = py + 'px'; requestAnimationFrame(loop); };
+  const loop = () => { px += (x - px) * .14; py += (y - py) * .14; if (on || peek.classList.contains('on')) { const w = peek.offsetWidth || 300, h = peek.offsetHeight || 300; let L = px + 48, T = py - h / 2; if (L + w > innerWidth - 16) L = px - w - 48; T = Math.max(16, Math.min(innerHeight - h - 16, T)); peek.style.left = L + 'px'; peek.style.top = T + 'px'; } requestAnimationFrame(loop); };
   loop();
 })();
