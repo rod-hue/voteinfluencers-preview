@@ -298,11 +298,24 @@ function mapScene() {
     seam.width = seam.clientWidth * dpr; seam.height = seam.clientHeight * dpr;
   };
   layout(); new ResizeObserver(() => requestAnimationFrame(layout)).observe(cv);
-  let lapStart = 0, lapDone = false, mx = -1e4, my = -1e4;
+  let lapStart = 0, lapDone = false, mx = -1e4, my = -1e4, fcur = 0, stage = -1;
+  const wrap = sec.closest('.mapwrap');
+  const card = sec.querySelector('.mapcard'), cardImg = card && card.querySelector('img');
+  const steps = [...sec.querySelectorAll('.mstep i')];
+  const setStage = k => {
+    if (k === stage) return; stage = k;
+    plate.forEach((li, j) => li.classList.toggle('now', j === k));
+    steps.forEach((x, j) => x.classList.toggle('on', j <= k));
+    const li = plate[k]; if (!card || !li) return;
+    card.classList.remove('in'); void card.offsetWidth;
+    cardImg.src = li.dataset.img; cardImg.style.objectPosition = li.dataset.pos || '50% 30%'; cardImg.alt = li.dataset.alt || '';
+    card.querySelector('.mc-n').textContent = `Stop 0${k + 1} / 0${plate.length}`;
+    card.querySelector('h3').textContent = li.dataset.title; card.querySelector('p').textContent = li.dataset.body;
+    card.classList.add('in');
+  };
   sec.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
   sec.addEventListener('pointerleave', () => { mx = my = -1e4; });
-  const lapIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !lapStart) { lapStart = performance.now() + 80; } }), { threshold: .2 });
-  lapIO.observe(sec);
+
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const posAt = f => { const L = f * total; let i = 1; while (i < cum.length && cum[i] < L) i++; i = Math.min(i, cum.length - 1); const k = (L - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]); return [lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)]; };
   const seamRand = Array.from({ length: 4000 }, () => Math.random());
@@ -333,8 +346,18 @@ function mapScene() {
     // route base
     cx.save(); cx.setLineDash([3, 5]); cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1.2; cx.beginPath(); pts.forEach((q, i) => { const [a, b] = toS(q); i ? cx.lineTo(a, b) : cx.moveTo(a, b); }); cx.stroke(); cx.restore();
     // lap
-    let f = 0;
-    if (lapStart && now > lapStart) { const k = clamp((now - lapStart) / 3200, 0, 1); f = reduce ? 1 : ease(k); if (k >= 1 && !lapDone) lapDone = true; }
+    // scroll-stepped lap: progress through the pinned wrapper picks the stop
+    let target = 0;
+    if (wrap) {
+      const wr = wrap.getBoundingClientRect(), span = Math.max(1, wr.height - vh);
+      const P = clamp(-wr.top / span, 0, 1), n = stops.length, seg = 1 / n;
+      const k = Math.min(n - 1, Math.floor(P / seg)), u = (P - k * seg) / seg;
+      target = k === 0 ? .001 : stopAt[k - 1] + (stopAt[k] - stopAt[k - 1]) * ease(clamp(u / .5, 0, 1));
+      if (wr.top < vh * .5) setStage(k);
+      lapDone = P > .97;
+    }
+    fcur = reduce ? target : lerp(fcur, target, .12);
+    let f = fcur > .0005 ? fcur : 0;
     if (f > 0) {
       // lit dots along the trace
       const r = Math.max(.9, M.step * S * .24);

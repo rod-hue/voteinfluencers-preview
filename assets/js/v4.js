@@ -78,3 +78,35 @@
     loop();
   });
 })();
+
+/* v6: lineup poster + all-access passes */
+(() => {
+  const qa = (s, c = document) => [...c.querySelectorAll(s)];
+  document.querySelectorAll('.lineup').forEach(sec => {
+    const names = qa('.lu-name', sec), figs = qa('.lu-fig', sec), bill = sec.querySelector('.lu-bill'), prog = sec.querySelector('.lu-prog');
+    let i = 0, hold = false, timer = 0;
+    const show = k => { i = (k + figs.length) % figs.length;
+      figs.forEach((f, j) => f.classList.toggle('on', j === i)); names.forEach(n => n.classList.toggle('on', +n.dataset.i === i));
+      prog.classList.remove('run'); void prog.offsetWidth; if (!hold) prog.classList.add('run'); };
+    const loop = () => { clearTimeout(timer); timer = setTimeout(() => { if (!hold) show(i + 1); loop(); }, 3200); };
+    names.forEach(n => {
+      n.addEventListener('mouseenter', () => { hold = true; bill.classList.add('hover'); show(+n.dataset.i); });
+      n.addEventListener('focus', () => { hold = true; show(+n.dataset.i); });
+      n.addEventListener('click', () => { hold = true; show(+n.dataset.i); });
+    });
+    bill.addEventListener('mouseleave', () => { hold = false; bill.classList.remove('hover'); show(i); loop(); });
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { show(i); loop(); } else clearTimeout(timer); }), { threshold: .2 });
+    io.observe(sec);
+  });
+  document.querySelectorAll('.passes').forEach(sec => {
+    const rail = sec.querySelector('[data-drag]'); if (!rail) return;
+    const step = () => (rail.querySelector('.pass')?.offsetWidth || 280) + 26;
+    sec.querySelector('.pnx')?.addEventListener('click', () => rail.scrollBy({ left: step() * 2, behavior: 'smooth' }));
+    sec.querySelector('.ppv')?.addEventListener('click', () => rail.scrollBy({ left: -step() * 2, behavior: 'smooth' }));
+    let down = false, sx = 0, sl = 0, moved = 0;
+    rail.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; down = true; moved = 0; sx = e.clientX; sl = rail.scrollLeft; rail.classList.add('drag'); });
+    addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - sx; moved = Math.abs(dx); rail.scrollLeft = sl - dx; });
+    addEventListener('pointerup', () => { if (!down) return; down = false; rail.classList.remove('drag'); });
+    rail.addEventListener('dragstart', e => e.preventDefault());
+  });
+})();
