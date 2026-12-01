@@ -727,3 +727,48 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (min-width:768px){.aud .top .copy{max-width:56%}.aud .top .copy h2{font-size:clamp(3.4rem,6.4vw,6rem)}.aud .fig{right:3%}}
 .whero-in{padding-top:3rem}
 @media (max-width:1279px){.proc .psteps{row-gap:5rem}}
+
+/* =================== v5 =================== */
+/* hero photo frame: the WebGL scene draws the photo exactly inside this box */
+.hframe{position:absolute;z-index:2;pointer-events:none;top:6.6rem;bottom:6.4rem;left:50%;aspect-ratio:4/5;transform:translateX(-36%)}
+.hframe .frame-br{position:absolute;inset:-.8rem;color:#fff}
+.hframe .frame-br>i{width:1.3rem;height:1.3rem}
+.hframe .fallback{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;left:auto;bottom:auto;transform:none}
+.no-gl .hframe .fallback{display:block}
+.hframe .htag{position:absolute;left:0;bottom:-2.2rem;display:flex;align-items:center;gap:.5rem;font-family:var(--f-mono);font-size:.68rem;text-transform:uppercase;color:var(--muted-dark)}
+.hframe .htag i{width:.5rem;height:.5rem;background:var(--red);border-radius:50%;animation:ping 1.4s infinite}
+.hero .ramp{display:none!important}
+@media (max-width:1279px){
+  .hframe{top:5.6rem;bottom:auto;height:46svh;left:50%;transform:translateX(-50%)}
+  .hframe .htag{display:none}
+}
+@media (max-width:767px){
+  .hframe{top:5rem;height:42svh}
+}
+
+/* Makeda photo panel in "Who we work with" */
+.aud .top{grid-template-columns:1.25fr .75fr;align-items:end}
+.mkphoto{position:relative;z-index:2;align-self:end;aspect-ratio:4/5;width:100%;max-width:26rem;justify-self:end;margin-bottom:3rem}
+.mkphoto img{height:100%!important;top:0!important}
+.mkphoto figcaption{position:absolute;left:1rem;bottom:1rem;font-family:var(--f-mono);font-size:.68rem;text-transform:uppercase;background:var(--ink);border:1px solid var(--ink-4);padding:.5rem .7rem;color:#fff}
+.mkphoto figcaption b{display:block;font-family:var(--f-disp);font-size:1.1rem;font-weight:700}
+@media (min-width:768px){.aud .top .copy{max-width:none}}
+@media (max-width:1279px){.aud .top{grid-template-columns:1fr}.mkphoto{justify-self:start;max-width:22rem}}
+
+/* services header: video panel on the left */
+.svc2-head{grid-template-columns:.95fr 1.05fr;align-items:center}
+.svc2-vid{position:relative;aspect-ratio:4/5;max-height:38rem;width:100%;clip-path:polygon(0 0,calc(100% - 2rem) 0,100% 2rem,100% 100%,2rem 100%,0 calc(100% - 2rem));background:#000}
+.svc2-vid video{width:100%;height:100%;object-fit:cover}
+.svc2-vid .frame-br{inset:.8rem;color:#fff}
+.svc2-vid .rec{position:absolute;left:1.4rem;bottom:1.4rem}
+.svc2-txt .body{margin-top:1.4rem;max-width:30rem}
+@media (max-width:1279px){.svc2-head{grid-template-columns:1fr}.svc2-vid{aspect-ratio:16/10;max-height:none}}
+
+/* about: founders stand on the navy below, no floating */
+.ahero{padding-bottom:0}
+.ahero-in{min-height:calc(100svh - 3rem)}
+.duo{height:92svh;margin-bottom:0}
+.duo img{filter:none}
+.duo::after{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:5rem;background:linear-gradient(0deg,var(--ink),rgba(7,13,43,0));z-index:3;pointer-events:none}
+.mani{margin-top:0}
+.duo figcaption{z-index:4}

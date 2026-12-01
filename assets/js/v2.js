@@ -124,7 +124,7 @@ void main(){
   vec2 pu=(px-uRect.xy)/uRect.zw;
   if(pu.x>=0.&&pu.x<=1.&&pu.y>=0.&&pu.y<=1.){
     vec4 pc=texture(tP,pu);
-    if(uRect.y+uRect.w<uRes.y*.95) pc.a*=smoothstep(1.,.86,pu.y);
+    float cz=30.*uDpr; if((1.-pu.x)*uRect.z+pu.y*uRect.w<cz || pu.x*uRect.z+(1.-pu.y)*uRect.w<cz) pc.a=0.;
     if(pc.a>.002){
       float lum=dot(pc.rgb,vec3(.299,.587,.114));
       float a=.6; mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a));
@@ -182,12 +182,10 @@ void main(){
     if (img) fit();
     if (tV) drawVote();
   };
+  const frameEl = d.querySelector('.hframe');
   const fit = () => {
-    const ar = img.width / img.height; let h, x, y;
-    if (xlMQ.matches) { h = H * .95; } else if (W < 640) { h = H * .47; } else { h = H * .7; }
-    const w = h * ar; x = (W - w) / 2 + (xlMQ.matches || W < 640 ? 0 : W * .12); y = H - h;
-    if (W < 640) { h = H * .47; const w2 = h * ar; x = (W - w2) / 2; y = H * .085; rect = [x, y, w2, h]; return; }
-    rect = [x, y, w, h];
+    const c = cv.getBoundingClientRect(), f = frameEl ? frameEl.getBoundingClientRect() : null;
+    rect = f && f.width ? [f.left - c.left, f.top - c.top, f.width, f.height] : [W * .3, H * .1, W * .4, H * .8];
   };
   // pointer + trail
   let px = W * .5, py = H * .4, lx = px, ly = py, pace = 0, moved = false;
@@ -211,21 +209,21 @@ void main(){
     let intro = introStart ? clamp((now - introStart) / 1900, 0, 1) : 0;
     // cycle subjects: hold, cover with the print, swap, burn it off again
     if (intro >= 1 && subjects.length > 1 && !reduce) {
-      if (!swapAt) swapAt = now + 5600;
+      if (!swapAt) swapAt = now + 1800;
       const k = now - swapAt;
       if (k > 0) {
-        if (k < 550) intro = 1 - k / 550;
+        if (k < 450) intro = 1 - k / 450;
         else {
           const nx = (cur + 1) % subjects.length;
-          if (swapping !== 2) { if (subjects[nx].img) { useSubject(nx); swapping = 2; } else { swapAt = now - 550; intro = 0; } }
-          if (swapping === 2) intro = clamp((k - 550) / 1250, 0, 1);
-          if (k > 1800) { swapAt = now + 6200; swapping = 0; }
+          if (swapping !== 2) { if (subjects[nx].img) { useSubject(nx); swapping = 2; } else { swapAt = now - 450; intro = 0; } }
+          if (swapping === 2) intro = clamp((k - 450) / 900, 0, 1);
+          if (k > 1350) { swapAt = now + 1800; swapping = 0; }
         }
       }
     }
     const riseK = introStart ? clamp((now - introStart) / 2000, 0, 1) : 0;
-    const rise = 200 * (1 - (1 - (1 - riseK) * (1 - riseK)));
-    const par = coarse ? 0 : (px / W - .5) * W * .02;
+    const rise = 40 * (1 - (1 - (1 - riseK) * (1 - riseK)));
+    const par = 0;
     gl.uniform2f(U('uRes'), cv.width, cv.height);
     gl.uniform4f(U('uRect'), (rect[0] + par) * dpr, (rect[1] + rise) * dpr, rect[2] * dpr, rect[3] * dpr);
     gl.uniform2f(U('uPtr'), px * dpr, py * dpr);
